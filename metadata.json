@@ -1,6 +1,6 @@
 {
-  "name": "Patient Record Entry",
-  "description": "Mock hospital patient-history intake form with controlled React inputs, live JSON state inspector, late-rendering skeleton, and localStorage persistence for testing DOM automation extensions.",
+  "name": "Patient Intake AutoFill",
+  "description": "Manifest V3 Chrome Extension and clinical EHR testbed for extracting structured patient intake data from PDFs and images and autofilling hospital web forms with human-in-the-loop review.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

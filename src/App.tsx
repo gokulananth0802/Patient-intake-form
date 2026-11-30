@@ -1,180 +1,247 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { RotateCcw } from 'lucide-react';
-import { FormSkeleton } from './components/FormSkeleton';
-import { FormStatePanel } from './components/FormStatePanel';
-import { PatientForm } from './components/PatientForm';
-import { SavedRecordsTable } from './components/SavedRecordsTable';
+import React, { useState } from "react";
+import { ClipboardList, Settings, FolderCode, Download, ShieldCheck } from "lucide-react";
 import {
-  FORM_LOAD_DELAY_MS,
-  INITIAL_FORM_STATE,
-  createPatientRecord,
-  hasValidationErrors,
-  loadStoredRecords,
-  persistRecords,
-  validatePatientForm,
-  type PatientFormData,
-  type PatientRecord,
-  type ValidationErrors,
-} from './utils/patientRecords';
+  HospitalEhrForm,
+  DobFieldMode,
+  AllergiesFieldMode
+} from "./components/HospitalEhrForm";
+import { LiveShadowPanel } from "./components/LiveShadowPanel";
+import { ExtensionOptionsView } from "./components/ExtensionOptionsView";
+import { ExtensionSourceView } from "./components/ExtensionSourceView";
+import { DateFormatOption } from "./utils/extensionLogic";
+import { downloadExtensionZip } from "./utils/extensionBundle";
+
+type WorkspaceTab = "ehr" | "options" | "source";
 
 export default function App() {
-  const [formData, setFormData] = useState<PatientFormData>(INITIAL_FORM_STATE);
-  const [errors, setErrors] = useState<ValidationErrors>({});
-  const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
-  const [records, setRecords] = useState<PatientRecord[]>(() =>
-    loadStoredRecords(typeof window !== 'undefined' ? window.localStorage : null)
-  );
-  const [searchQuery, setSearchQuery] = useState('');
-  const [loadCycle, setLoadCycle] = useState(0);
-  const [isFormReady, setIsFormReady] = useState(false);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("ehr");
 
-  useEffect(() => {
-    setIsFormReady(false);
-    const timer = window.setTimeout(() => {
-      setIsFormReady(true);
-    }, FORM_LOAD_DELAY_MS);
+  // Sandbox extension settings (starts with no API key & pending PHI consent so first-run flows are testable)
+  const [apiKey, setApiKey] = useState<string>("");
+  const [geminiModel, setGeminiModel] = useState<string>("gemini-3.5-flash-lite");
+  const [medicationModel, setMedicationModel] = useState<string>("gemini-3.5-flash-lite");
+  const [fallbackModel, setFallbackModel] = useState<string>("gemini-3.6-flash");
+  const [bulkModel, setBulkModel] = useState<string>("gemini-3.5-flash-lite");
+  const [rescanModel, setRescanModel] = useState<string>("gemini-3.6-flash");
+  const [pageDelaySeconds, setPageDelaySeconds] = useState<number>(7);
+  const [maxPagesPerRun, setMaxPagesPerRun] = useState<number>(40);
+  const [dateFormat, setDateFormat] = useState<DateFormatOption>("MM/DD/YYYY");
+  const [phiConsentAccepted, setPhiConsentAccepted] = useState<boolean>(false);
 
-    return () => window.clearTimeout(timer);
-  }, [loadCycle]);
+  // EHR form simulation state
+  const [dobMode, setDobMode] = useState<DobFieldMode>("text");
+  const [allergiesMode, setAllergiesMode] = useState<AllergiesFieldMode>("text");
+  const [pendingPresetRequest, setPendingPresetRequest] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
+  const [pendingMedicationPresetRequest, setPendingMedicationPresetRequest] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
+  const [pendingInfusionPresetRequest, setPendingInfusionPresetRequest] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
 
-  function handleFieldChange(field: keyof PatientFormData, value: string) {
-    setFormData((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
+  const handleLoadSampleInPanel = (presetId: string) => {
+    setPendingPresetRequest({ id: presetId, nonce: Date.now() });
+  };
 
-    if (savedFeedback) {
-      setSavedFeedback(null);
-    }
+  const handleLoadMedicationSampleInPanel = (presetId: string) => {
+    setPendingMedicationPresetRequest({ id: presetId, nonce: Date.now() });
+  };
 
-    if (
-      (field === 'name' || field === 'dateOfBirth' || field === 'reasonForVisit') &&
-      errors[field]
-    ) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-    }
-  }
+  const handleLoadInfusionSampleInPanel = (presetId: string) => {
+    setPendingInfusionPresetRequest({ id: presetId, nonce: Date.now() });
+  };
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const validationErrors = validatePatientForm(formData);
-
-    if (hasValidationErrors(validationErrors)) {
-      setErrors(validationErrors);
-      setSavedFeedback(null);
-      return;
-    }
-
-    const newRecord = createPatientRecord(formData);
-    const nextRecords = [newRecord, ...records];
-    setRecords(nextRecords);
-    persistRecords(nextRecords, window.localStorage);
-
-    setFormData(INITIAL_FORM_STATE);
-    setErrors({});
-    setSavedFeedback(`Record saved for ${newRecord.name}.`);
-  }
-
-  function handleClearForm() {
-    setFormData(INITIAL_FORM_STATE);
-    setErrors({});
-    setSavedFeedback(null);
-  }
-
-  function handleDeleteRecord(id: string) {
-    const nextRecords = records.filter((record) => record.id !== id);
-    setRecords(nextRecords);
-    persistRecords(nextRecords, window.localStorage);
-  }
-
-  function handleReplayDelay() {
-    setSavedFeedback(null);
-    setLoadCycle((prev) => prev + 1);
-  }
+  const tabMeta: Record<WorkspaceTab, { breadcrumb: string; label: string }> = {
+    ehr: { breadcrumb: "Hospital EHR Testbed", label: "Hospital EHR Testbed" },
+    options: { breadcrumb: "Extension Options (options.html)", label: "Extension Options" },
+    source: { breadcrumb: "Extension Source (Manifest V3)", label: "Extension Source" }
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F9FC] text-[#0F2233]">
-      {/* Top Clinical Workspace Header */}
-      <header className="bg-white border-b border-[#D8E2EC]">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm min-w-0">
-            <span className="font-bold tracking-tight text-[#0B5CAD] whitespace-nowrap shrink-0">
-              Harborview Medical
-            </span>
-            <span className="text-[#9EB4C9] hidden sm:inline shrink-0" aria-hidden="true">/</span>
-            <span className="text-[#546A7E] hidden sm:inline whitespace-nowrap shrink-0">
-              Patient Intake
-            </span>
-            <span className="text-[#9EB4C9] hidden sm:inline shrink-0" aria-hidden="true">/</span>
-            <span className="font-medium text-[#0F2233] hidden sm:inline truncate">
-              Record Entry
-            </span>
-          </nav>
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col lg:flex-row">
+      {/* Left Sidebar Navigation */}
+      <aside className="w-full lg:w-64 lg:h-screen lg:sticky lg:top-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0">
+        <div className="h-15 px-5 flex items-center border-b border-slate-200">
+          <span className="font-display text-[15px] font-bold tracking-tight text-slate-900 whitespace-nowrap">
+            Patient Intake AutoFill
+          </span>
+        </div>
+
+        <nav aria-label="Workspace navigation" className="p-3 space-y-1 flex-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab("ehr")}
+            aria-current={activeTab === "ehr" ? "page" : undefined}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === "ehr"
+                ? "bg-teal-50 text-teal-900"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <ClipboardList
+              className={`w-4 h-4 shrink-0 ${
+                activeTab === "ehr" ? "text-teal-700" : "text-slate-400"
+              }`}
+              aria-hidden="true"
+            />
+            Hospital EHR Testbed
+          </button>
 
           <button
             type="button"
-            onClick={handleReplayDelay}
-            disabled={!isFormReady}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#C5D3E0] bg-white px-3.5 py-2 text-xs font-medium text-[#2A3F54] hover:bg-[#F3F7FB] hover:border-[#9EB4C9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => setActiveTab("options")}
+            aria-current={activeTab === "options" ? "page" : undefined}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === "options"
+                ? "bg-teal-50 text-teal-900"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
           >
-            <RotateCcw className="h-3.5 w-3.5 text-[#546A7E]" aria-hidden="true" />
-            Replay 1s Load
+            <Settings
+              className={`w-4 h-4 shrink-0 ${
+                activeTab === "options" ? "text-teal-700" : "text-slate-400"
+              }`}
+              aria-hidden="true"
+            />
+            Extension Options
           </button>
-        </div>
-      </header>
 
-      {/* Main Content Workspace */}
-      <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="mb-5">
-          <h1 className="text-2xl sm:text-[26px] font-bold text-[#0F2233] tracking-tight text-balance">
-            Patient Record Entry
-          </h1>
-          <p className="text-sm text-[#4A6075] mt-1 max-w-2xl">
-            Enter patient demographics, allergies, current medications, and reason for visit. All fields are controlled React inputs synced in real time with the state inspector.
+          <button
+            type="button"
+            onClick={() => setActiveTab("source")}
+            aria-current={activeTab === "source" ? "page" : undefined}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === "source"
+                ? "bg-teal-50 text-teal-900"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <FolderCode
+              className={`w-4 h-4 shrink-0 ${
+                activeTab === "source" ? "text-teal-700" : "text-slate-400"
+              }`}
+              aria-hidden="true"
+            />
+            Extension Source
+          </button>
+        </nav>
+
+        <div className="p-4 border-t border-slate-100 text-xs text-slate-500 space-y-2">
+          <div className="flex items-center gap-1.5 font-medium text-slate-700">
+            <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>PHI Safety Guardrails</span>
+          </div>
+          <p className="leading-relaxed">
+            Manifest V3 · Memory-only PHI · Never auto-submits forms · Shadow DOM isolated.
           </p>
         </div>
+      </aside>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-7">
-            {isFormReady ? (
-              <PatientForm
-                formData={formData}
-                errors={errors}
-                savedFeedback={savedFeedback}
-                onFieldChange={handleFieldChange}
-                onSubmit={handleSubmit}
-                onClear={handleClearForm}
+      {/* Main Content Shell */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="h-15 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-6 shrink-0">
+          <div className="flex items-center gap-2 text-sm text-slate-500 min-w-0">
+            <span className="whitespace-nowrap">Extension Workbench</span>
+            <span aria-hidden="true">/</span>
+            <span className="font-medium text-slate-900 truncate">
+              {tabMeta[activeTab].breadcrumb}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={downloadExtensionZip}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Download Extension (.zip)
+          </button>
+        </header>
+
+        <main className="flex-1 p-6 lg:p-8">
+          <div
+            className={
+              activeTab === "ehr"
+                ? "max-w-[740px]"
+                : activeTab === "options"
+                  ? "max-w-2xl"
+                  : "max-w-5xl"
+            }
+          >
+            {activeTab === "ehr" && (
+              <HospitalEhrForm
+                dobMode={dobMode}
+                allergiesMode={allergiesMode}
+                onChangeDobMode={setDobMode}
+                onChangeAllergiesMode={setAllergiesMode}
+                onLoadSampleInPanel={handleLoadSampleInPanel}
+                onLoadMedicationSampleInPanel={handleLoadMedicationSampleInPanel}
+                onLoadInfusionSampleInPanel={handleLoadInfusionSampleInPanel}
               />
-            ) : (
-              <FormSkeleton />
             )}
+
+            {activeTab === "options" && (
+              <ExtensionOptionsView
+                apiKey={apiKey}
+                geminiModel={geminiModel}
+                medicationModel={medicationModel}
+                fallbackModel={fallbackModel}
+                bulkModel={bulkModel}
+                rescanModel={rescanModel}
+                pageDelaySeconds={pageDelaySeconds}
+                maxPagesPerRun={maxPagesPerRun}
+                dateFormat={dateFormat}
+                phiConsentAccepted={phiConsentAccepted}
+                onSaveSettings={({
+                  apiKey: nextKey,
+                  geminiModel: nextModel,
+                  medicationModel: nextMedModel,
+                  fallbackModel: nextFallbackModel,
+                  bulkModel: nextBulkModel,
+                  rescanModel: nextRescanModel,
+                  pageDelaySeconds: nextDelay,
+                  maxPagesPerRun: nextMaxPages,
+                  dateFormat: nextFmt
+                }) => {
+                  setApiKey(nextKey);
+                  setGeminiModel(nextModel);
+                  setMedicationModel(nextMedModel);
+                  setFallbackModel(nextFallbackModel);
+                  setBulkModel(nextBulkModel);
+                  setRescanModel(nextRescanModel);
+                  setPageDelaySeconds(nextDelay);
+                  setMaxPagesPerRun(nextMaxPages);
+                  setDateFormat(nextFmt);
+                }}
+                onClearApiKey={() => setApiKey("")}
+                onResetConsent={() => setPhiConsentAccepted(false)}
+                onReturnToEhr={() => setActiveTab("ehr")}
+              />
+            )}
+
+            {activeTab === "source" && <ExtensionSourceView />}
           </div>
+        </main>
+      </div>
 
-          <div className="lg:col-span-5">
-            <FormStatePanel formData={formData} isFormReady={isFormReady} />
-          </div>
-        </div>
-
-        <div className="mt-8">
-          <SavedRecordsTable
-            records={records}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onDeleteRecord={handleDeleteRecord}
-          />
-        </div>
-      </main>
-
-      <footer className="border-t border-[#E2EAF2] bg-white mt-12">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#546A7E]">
-          <span>Harborview Medical · Clinical Intake Test Target</span>
-          <span>Local-only browser storage · No patient data transmitted</span>
-        </div>
-      </footer>
+      {/* Live Isolated Shadow DOM Extension Panel (visible on the Hospital EHR Testbed) */}
+      {activeTab === "ehr" && (
+        <LiveShadowPanel
+          hasApiKey={apiKey.trim().length > 0}
+          dateFormat={dateFormat}
+          phiConsentAccepted={phiConsentAccepted}
+          onAcceptConsent={() => setPhiConsentAccepted(true)}
+          onOpenOptions={() => setActiveTab("options")}
+          pendingPresetRequest={pendingPresetRequest}
+          pendingMedicationPresetRequest={pendingMedicationPresetRequest}
+          pendingInfusionPresetRequest={pendingInfusionPresetRequest}
+        />
+      )}
     </div>
   );
 }

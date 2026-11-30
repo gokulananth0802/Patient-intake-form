@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Patient Intake AutoFill — Options</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 36px 20px;
+        background: #f8fafc;
+        color: #0f172a;
+        font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 660px;
+        margin: 0 auto;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 28px;
+      }
+      h1 {
+        margin: 0 0 6px 0;
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        margin: 0 0 12px 0;
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+      }
+      .subtitle {
+        margin: 0 0 24px 0;
+        color: #475569;
+        font-size: 13.5px;
+      }
+      .section {
+        margin-bottom: 20px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid #f1f5f9;
+      }
+      .section:last-of-type {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 560px) {
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        font-size: 13px;
+        margin-bottom: 6px;
+        color: #1e293b;
+      }
+      input[type="password"],
+      input[type="text"],
+      input[type="number"],
+      select {
+        width: 100%;
+        padding: 9px 12px;
+        font-size: 14px;
+        font-family: inherit;
+        color: #0f172a;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+      }
+      input:focus,
+      select:focus {
+        outline: none;
+        border-color: #0f766e;
+        box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+      }
+      .hint {
+        margin: 6px 0 0 0;
+        font-size: 12.5px;
+        color: #64748b;
+      }
+      .key-row {
+        display: flex;
+        gap: 8px;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      button {
+        appearance: none;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 9px 16px;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn-primary {
+        background: #0f766e;
+        color: #ffffff;
+      }
+      .btn-primary:hover {
+        background: #115e59;
+      }
+      .btn-secondary {
+        background: #ffffff;
+        color: #334155;
+        border-color: #cbd5e1;
+      }
+      .btn-secondary:hover {
+        background: #f8fafc;
+      }
+      .status {
+        margin-top: 14px;
+        font-size: 13px;
+        min-height: 20px;
+        color: #475569;
+      }
+      .status.is-success {
+        color: #15803d;
+        font-weight: 500;
+      }
+      .status.is-error {
+        color: #b91c1c;
+        font-weight: 500;
+      }
+      .privacy-box {
+        margin-top: 22px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        font-size: 12.5px;
+        color: #475569;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>Patient Intake AutoFill Settings</h1>
+      <p class="subtitle">Configure your Google Gemini API key, models, bulk infusion pacing, and date formatting preferences.</p>
+
+      <form id="options-form" novalidate>
+        <div class="section">
+          <label for="api-key">Gemini API Key</label>
+          <div class="key-row">
+            <input
+              id="api-key"
+              name="apiKey"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="AIzaSy..."
+            />
+            <button type="button" id="toggle-key" class="btn-secondary" aria-label="Show API key">Show</button>
+          </div>
+          <p class="hint">Stored locally in <code>chrome.storage.local</code> on this browser profile and read only by the background service worker. Never logged or sent to host pages.</p>
+        </div>
+
+        <div class="section">
+          <h2>Patient Intake &amp; Medication List Models</h2>
+          <div class="grid-2">
+            <div>
+              <label for="gemini-model">Gemini model name</label>
+              <input
+                id="gemini-model"
+                name="geminiModel"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="gemini-3.5-flash-lite"
+              />
+              <p class="hint">Default: <code>gemini-3.5-flash-lite</code> (Patient intake).</p>
+            </div>
+            <div>
+              <label for="medication-model">Medication model</label>
+              <input
+                id="medication-model"
+                name="medicationModel"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="gemini-3.5-flash-lite"
+              />
+              <p class="hint">Default: <code>gemini-3.5-flash-lite</code> (Medication list).</p>
+            </div>
+          </div>
+          <div style="margin-top: 14px;">
+            <label for="fallback-model">Fallback model</label>
+            <input
+              id="fallback-model"
+              name="fallbackModel"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="gemini-3.6-flash"
+            />
+            <p class="hint">Default: <code>gemini-3.6-flash</code>. Retried once automatically on HTTP 429 or 503 for Patient intake and Medication list.</p>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>Infusion Forms (Bulk) Settings</h2>
+          <div class="grid-2">
+            <div>
+              <label for="bulk-model">Bulk model</label>
+              <input
+                id="bulk-model"
+                name="bulkModel"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="gemini-3.5-flash-lite"
+              />
+              <p class="hint">Default: <code>gemini-3.5-flash-lite</code>.</p>
+            </div>
+            <div>
+              <label for="rescan-model">Re-scan model</label>
+              <input
+                id="rescan-model"
+                name="rescanModel"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="gemini-3.6-flash"
+              />
+              <p class="hint">Default: <code>gemini-3.6-flash</code> (stronger per-page re-scan).</p>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 14px;">
+            <div>
+              <label for="page-delay-seconds">Delay between pages (seconds)</label>
+              <input
+                id="page-delay-seconds"
+                name="pageDelaySeconds"
+                type="number"
+                min="3"
+                max="60"
+                step="1"
+                value="7"
+              />
+              <p class="hint">Default: <code>7</code> (min 3, max 60). Paces requests for free-tier limits.</p>
+            </div>
+            <div>
+              <label for="max-pages-per-run">Max pages per run</label>
+              <input
+                id="max-pages-per-run"
+                name="maxPagesPerRun"
+                type="number"
+                min="1"
+                max="200"
+                step="1"
+                value="40"
+              />
+              <p class="hint">Default: <code>40</code>. Remaining pages stay pending and can be resumed.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <label for="date-format">Text Field Date Output Format</label>
+          <select id="date-format" name="dateFormat">
+            <option value="MM/DD/YYYY">MM/DD/YYYY (US default — e.g. 04/12/1985)</option>
+            <option value="DD/MM/YYYY">DD/MM/YYYY (International — e.g. 12/04/1985)</option>
+          </select>
+          <p class="hint">Used for text-based Date of Birth inputs on the Patient intake tab. Native <code>input[type="date"]</code> fields always receive ISO <code>YYYY-MM-DD</code>.</p>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn-primary">Save Settings</button>
+          <button type="button" id="clear-key" class="btn-secondary">Remove API Key</button>
+        </div>
+
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+      </form>
+
+      <div class="privacy-box">
+        <strong>PHI &amp; Security Note:</strong> Uploaded forms are transmitted from the extension service worker to <code>https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent</code>. Ensure an executed Business Associate Agreement (BAA) and domain-restricted <code>manifest.json</code> host matches are in place before clinical production use.
+      </div>
+    </main>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
